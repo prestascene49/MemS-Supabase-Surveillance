@@ -1,3 +1,4 @@
+
 name: Surveillance Supabase MemS
 
 on:
@@ -18,3 +19,41 @@ jobs:
           curl --fail --silent --show-error --max-time 20 \
             "https://wzymtyrsocjzujllkupz.supabase.co/auth/v1/health" \
             -H "apikey: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}"
+
+  maintenir-workflow-actif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: write
+    steps:
+      - name: Maintenir le depot actif
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          branch="$GITHUB_REF_NAME"
+
+          last_commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$branch" --jq '.commit.committer.date')
+
+          age=$(( ($(date -u +%s) - $(date -u -d "$last_commit" +%s)) / 86400 ))
+
+          if [ "$age" -lt 45 ]; then
+            echo "Depot actif : dernier commit il y a $age jours."
+            exit 0
+          fi
+
+          timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+          args=()
+
+          if sha=$(gh api "repos/$GITHUB_REPOSITORY/contents/.keepalive?ref=$branch" --jq '.sha' 2>/dev/null); then
+            args+=(-f "sha=$sha")
+          fi
+
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/contents/.keepalive" \
+            -f "message=Maintenance automatique MemS" \
+            -f "branch=$branch" \
+            -f "content=$(printf '%s\n' "$timestamp" | base64 -w0)" \
+            "${args[@]}"
