@@ -15,10 +15,40 @@ jobs:
     timeout-minutes: 2
     steps:
       - name: Verifier que Supabase repond
+        env:
+          SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           curl --fail --silent --show-error --max-time 20 \
+            --output /dev/null \
             "https://wzymtyrsocjzujllkupz.supabase.co/auth/v1/health" \
-            -H "apikey: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}"
+            -H "apikey: $SUPABASE_KEY"
+
+  verifier-base-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Controler la base MemS
+        env:
+          SUPABASE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          resultat=$(curl --fail --silent --show-error \
+            --max-time 20 \
+            --request POST \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Content-Type: application/json" \
+            --data '{}' \
+            "https://wzymtyrsocjzujllkupz.supabase.co/rest/v1/rpc/mems_healthcheck")
+
+          if [ "$resultat" = "true" ]; then
+            echo "Base Supabase operationnelle."
+          else
+            echo "Echec du controle de la base."
+            exit 1
+          fi
 
   maintenir-workflow-actif:
     runs-on: ubuntu-latest
